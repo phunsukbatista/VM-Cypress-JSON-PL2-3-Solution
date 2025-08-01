@@ -1,74 +1,50 @@
-const { defineConfig } = require("cypress");
-const CustomReporter = require("./custom-reporter"); // Adjust the path as needed
-const fs = require("fs");
-const path = require("path");
+const { defineConfig } = require('cypress');
+const CustomReporter = require('./custom-reporter'); // Adjust the path as needed
 
 module.exports = defineConfig({
-  reporter: "cypress-mochawesome-reporter",
-  retries : 2,
+  reporter: 'cypress-mochawesome-reporter',
+  viewportWidth: 1400,
+  viewportHeight: 800,
   reporterOptions: {
     charts: true,
-    reportPageTitle: "Yaksha Automation Report",
+    reportPageTitle: 'Yaksha Automation Report',
     embeddedScreenshots: true,
     inlineAssets: true,
     saveAllAttempts: false,
   },
   e2e: {
-
-    baseUrl: 'https://yakshahrm.makemylabs.in/orangehrm-5.7/web/index.php',
+    // Defining Base URL's And pattern's
+    baseUrl: 'https://opensource-demo.orangehrmlive.com/web/index.php',
+    // baseUrl: 'http://192.168.1.13:8082/orangehrm-5.7/web/index.php',
     supportFile: 'cypress/support/e2e.js',
     specPattern: 'cypress/e2e/**/*.cy.js',
 
 
-
     setupNodeEvents(on, config) {
-
-      // Attach mochawesome reporter plugin
-      require("cypress-mochawesome-reporter/plugin")(on);
+      require('cypress-mochawesome-reporter/plugin')(on);
 
       const reporter = new CustomReporter();
 
-      // Custom Reporter Events
-      on("after:spec", async (spec, results) => {
+      on('after:spec', async (spec, results) => {
         if (results && results.tests) {
           for (const test of results.tests) {
             const status = test.state; // 'passed', 'failed', or 'skipped'
-            const error = test.displayError || "";
+            const error = test.displayError || '';
             await reporter.logTestResult(test, status, error);
           }
         }
       });
 
-      on("after:run", async () => {
+      on('after:run', async () => {
         await reporter.onEnd();
       });
 
-      // 🧹 Custom task to delete a specific file before download
-      on("task", {
-        deleteFile(filePath) {
-          const fullPath = path.resolve(filePath);
-          if (fs.existsSync(fullPath)) {
-            fs.unlinkSync(fullPath);
-            console.log(`🗑️ Deleted existing file: ${fullPath}`);
-          } else {
-            console.log(`⚠️ File not found, skipping delete: ${fullPath}`);
-          }
+      on('task', {
+        updateFixture(data) {
+          const filePath = path.resolve('cypress/fixtures/AddSkillData.json');
+          fs.writeFileSync(filePath, JSON.stringify(data, null, 2));
           return null;
         },
-      });
-
-      // ✅ Force Chrome to download to cypress/TestImage folder
-      on("before:browser:launch", (browser = {}, launchOptions) => {
-        if (browser.name === "chrome") {
-          launchOptions.preferences.default = {
-            download: {
-              default_directory: path.resolve("cypress/TestImage"),
-              prompt_for_download: false,
-              directory_upgrade: true,
-            },
-          };
-        }
-        return launchOptions;
       });
 
       return config;
@@ -76,37 +52,3 @@ module.exports = defineConfig({
     defaultCommandTimeout: 4000,
   },
 });
-
-module.exports = defineConfig({
-  e2e: {
-    setupNodeEvents(on, config) {
-      on("task", {
-        deleteFile(filePath) {
-          if (fs.existsSync(filePath) && fs.lstatSync(filePath).isFile()) {
-            fs.unlinkSync(filePath);
-            return null;
-          } else {
-            return `File not found or not a file: ${filePath}`;
-          }
-        },
-      });
-    },
-    // other Cypress config options...
-  },
-});
-
-module.exports = {
-  e2e: {
-    setupNodeEvents(on, config) {
-      on("task", {
-        listDownloads() {
-          const downloadDir = path.join(__dirname, "cypress", "downloads");
-          if (fs.existsSync(downloadDir)) {
-            return fs.readdirSync(downloadDir); // returns array of file names
-          }
-          return [];
-        },
-      });
-    },
-  },
-};
